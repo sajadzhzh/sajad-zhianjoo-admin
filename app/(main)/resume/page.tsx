@@ -33,10 +33,10 @@ export default function ResumePage() {
       <div className="w-full">
         {loading && <Loading />}
 
-        {resume.length > 0 &&
+        {resume && resume.length > 0 &&
           resume.map((i, index) => <ResumeForm key={index} edit data={i} />)}
 
-        {resume.length === 0 && !loading && <ResumeForm />}
+        {!resume && !loading && <ResumeForm />}
       </div>
     </div>
   );

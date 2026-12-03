@@ -16,7 +16,7 @@ export default function ProjectItem({data}:{data: ProjectType}) {
       className="w-full relative border border-(--border) rounded-xl h-35 overflow-hidden"
     >
       <Image
-        src={`${process.env.NEXT_PUBLIC_API_SERVER_URL}${data.thumbnail}`}
+        src={`${data.thumbnail}`}
         width={500}
         height={500}
         alt="post_image"

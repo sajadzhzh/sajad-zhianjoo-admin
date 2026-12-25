@@ -26,6 +26,8 @@ export default function MainImageInput({ image, setImage }: Props) {
       file,
       preview: URL.createObjectURL(file),
     });
+
+    e.target.value = "";
   };
 
   const removeImage = () => {
@@ -54,7 +56,9 @@ export default function MainImageInput({ image, setImage }: Props) {
 
           <span className="text-sm">انتخاب تصویر اصلی</span>
 
-          <span className="mt-1 text-xs text-(--muted)">PNG, JPG, WEBP</span>
+          <span className="mt-1 text-xs text-(--muted)">
+            PNG, JPG, WEBP
+          </span>
 
           <input
             id="main-image"
@@ -67,11 +71,7 @@ export default function MainImageInput({ image, setImage }: Props) {
       ) : (
         <div className="relative h-56 overflow-hidden rounded-xl border border-(--border)">
           <img
-            src={
-              image.preview?.startsWith("blob:")
-                ? image.preview
-                : `${process.env.NEXT_PUBLIC_API_SERVER_URL}${image.preview}`
-            }
+            src={image.preview}
             alt="تصویر اصلی پروژه"
             className="h-full w-full object-cover"
           />

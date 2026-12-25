@@ -1,7 +1,6 @@
 "use client";
 
 import { ImagePlus, X } from "lucide-react";
-import { useEffect } from "react";
 import { GalleryImage } from "../Projects/Form";
 
 type Props = {
@@ -9,7 +8,10 @@ type Props = {
   setImages: React.Dispatch<React.SetStateAction<GalleryImage[]>>;
 };
 
-export default function GalleryImageInput({ images, setImages }: Props) {
+export default function GalleryImageInput({
+  images,
+  setImages,
+}: Props) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
 
@@ -29,23 +31,13 @@ export default function GalleryImageInput({ images, setImages }: Props) {
     setImages((prev) => {
       const image = prev[index];
 
-      if (image.preview && image.preview.startsWith("blob:")) {
+      if (image.preview?.startsWith("blob:")) {
         URL.revokeObjectURL(image.preview);
       }
 
       return prev.filter((_, i) => i !== index);
     });
   };
-
-  useEffect(() => {
-    return () => {
-      images.forEach((image) => {
-        if (image.preview && image.preview.startsWith("blob:")) {
-          URL.revokeObjectURL(image.preview);
-        }
-      });
-    };
-  }, []);
 
   return (
     <div className="w-full md:col-span-2">
@@ -54,33 +46,28 @@ export default function GalleryImageInput({ images, setImages }: Props) {
       </label>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {images &&
-          images.map((image, index) => (
-            <div
-              key={`${image.preview}-${index}`}
-              className="group relative aspect-video overflow-hidden rounded-xl border border-(--border)"
-            >
+        {images.map((image, index) => (
+          <div
+            key={`${image.preview}-${index}`}
+            className="group relative aspect-video overflow-hidden rounded-xl border border-(--border)"
+          >
+            {image.preview && (
               <img
-                src={
-                  image.preview
-                    ? image.preview.startsWith("blob:")
-                      ? image.preview
-                      : `${process.env.NEXT_PUBLIC_API_SERVER_URL}${image.preview}`
-                    : undefined
-                }
+                src={image.preview}
                 alt={image.file?.name || `تصویر پروژه ${index + 1}`}
                 className="h-full w-full object-cover"
               />
+            )}
 
-              <button
-                type="button"
-                onClick={() => removeImage(index)}
-                className="absolute left-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-red-500"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ))}
+            <button
+              type="button"
+              onClick={() => removeImage(index)}
+              className="absolute left-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-red-500"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        ))}
 
         <label
           htmlFor="gallery-images"

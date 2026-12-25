@@ -6,14 +6,15 @@ import TextInput from "../Input/Text";
 import Button from "../Button/Button";
 import MainImageInput from "../Input/MainImageInput";
 import GalleryImageInput from "../Input/GalleryInput";
-import post from "@/public/4.jpg";
 import toast from "react-hot-toast";
+
 import {
   DeleteProject,
   EditProject,
   GetProjectById,
   NewProject,
 } from "@/Actions/Projects";
+
 import { useRouter } from "next/navigation";
 import { urlToFile } from "@/Helper/URL";
 
@@ -27,6 +28,30 @@ export type GalleryImage = {
   preview: string | null;
 };
 
+const getImageUrl = (url: string) => {
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+
+  return `${process.env.NEXT_PUBLIC_API_SERVER_URL}${url}`;
+};
+
+const parseStoredJSON = (value: any): any => {
+  let result = value;
+
+  for (let i = 0; i < 2; i++) {
+    if (typeof result !== "string") break;
+
+    try {
+      result = JSON.parse(result);
+    } catch {
+      break;
+    }
+  }
+
+  return result;
+};
+
 export default function ProjectForm({
   edit,
   id,
@@ -35,227 +60,290 @@ export default function ProjectForm({
   id?: string;
 }) {
   const [abilities, setAbilities] = useState<string[]>([]);
+
   const [thumbnail, setThumbnail] = useState<MainImage>({
     file: null,
-    preview: edit ? post.src : null,
+    preview: null,
   });
+
   const [images, setImages] = useState<GalleryImage[]>([]);
+
   const [projectName, setProjectName] = useState("");
   const [sort, setSort] = useState("");
   const [shortExplain, setShortExplain] = useState("");
   const [sourceLink, setSourceLink] = useState("");
   const [address, setAddress] = useState("");
   const [explain, setExplain] = useState("");
+
+  const [loading, setLoading] = useState(false);
+
   const router = useRouter();
 
+  // دریافت اطلاعات پروژه
   useEffect(() => {
     const request = async () => {
-      if (!id) return;
+      if (!id || !edit) return;
 
-      const res = await GetProjectById(id);
+      try {
+        const res = await GetProjectById(id);
 
-      if (res.success) {
-        setProjectName(res.data.name);
-        setSort(res.data.sort);
-        setShortExplain(res.data.short_description);
-        setSourceLink(res.data.sourceLink);
-        setAddress(JSON.parse(res.data.address));
-        setAbilities(JSON.parse(JSON.parse(res.data.abilities)));
-        setExplain(res.data.description);
+        if (!res.success) {
+          toast.error(res.message || "دریافت اطلاعات پروژه ناموفق بود");
+          return;
+        }
 
-        const thumbnailFile = await urlToFile(
-          process.env.NEXT_PUBLIC_API_SERVER_URL + res.data.thumbnail,
+        const project = res.data;
+
+        setProjectName(project.name ?? "");
+        setSort(project.sort ?? "");
+        setShortExplain(project.short_description ?? "");
+        setSourceLink(project.sourceLink ?? "");
+        setAddress(project.address ?? "");
+        setExplain(project.description ?? "");
+
+        const parsedAbilities = parseStoredJSON(project.abilities);
+        setAbilities(
+          Array.isArray(parsedAbilities) ? parsedAbilities : [],
         );
 
-        setThumbnail({
-          file: thumbnailFile,
-          preview: res.data.thumbnail,
-        });
+        // تصویر اصلی
+        if (project.thumbnail) {
+          const thumbnailUrl = getImageUrl(project.thumbnail);
 
-        const parsedImages = JSON.parse(JSON.parse(res.data.images));
+          const thumbnailFile = await urlToFile(thumbnailUrl);
 
-        const imagesWithFiles = await Promise.all(
-          parsedImages.map(async (image: string) => {
-            const file = await urlToFile(
-              process.env.NEXT_PUBLIC_API_SERVER_URL + image,
-            );
+          setThumbnail({
+            file: thumbnailFile,
+            preview: thumbnailUrl,
+          });
+        }
 
-            return {
-              file,
-              preview: image,
-            };
-          }),
-        );
+        // تصاویر گالری
+        const parsedImages = parseStoredJSON(project.images);
 
-        setImages(imagesWithFiles);
+        if (Array.isArray(parsedImages)) {
+          const imagesWithFiles = await Promise.all(
+            parsedImages.map(async (image: string) => {
+              const imageUrl = getImageUrl(image);
+              const file = await urlToFile(imageUrl);
+
+              return {
+                file,
+                preview: imageUrl,
+              };
+            }),
+          );
+
+          setImages(imagesWithFiles);
+        }
+      } catch (error) {
+        console.error(error);
+        toast.error("خطا در دریافت اطلاعات پروژه");
       }
     };
 
-    if (edit) request();
-  }, []);
+    request();
+  }, [edit, id]);
 
-  const handleCreate = async (e: any) => {
+  // ایجاد یا ویرایش پروژه
+  const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     if (
-      !projectName ||
-      !sort ||
-      !shortExplain ||
-      !sourceLink ||
-      !explain ||
+      !projectName.trim() ||
+      !sort.trim() ||
+      !shortExplain.trim() ||
+      !sourceLink.trim() ||
+      !explain.trim() ||
       abilities.length === 0 ||
       !thumbnail.preview ||
       images.length === 0
     ) {
-      toast.error("بخش های خواسته شده الزامی هستند!");
+      toast.error("بخش‌های خواسته شده الزامی هستند!");
+      return;
     }
 
-    const formData = new FormData();
+    try {
+      setLoading(true);
 
-    formData.append("projectName", projectName);
-    formData.append("sort", sort);
-    formData.append("shortExplain", shortExplain);
-    formData.append("sourceLink", sourceLink);
-    formData.append("address", address);
-    formData.append("explain", explain);
-    formData.append("abilities", JSON.stringify(abilities));
-    if (thumbnail.file) {
-      formData.append("thumbnail", thumbnail.file);
-    }
+      const formData = new FormData();
 
-    images.forEach((image) => {
-      if (image.file) {
-        formData.append("images", image.file);
+      formData.append("projectName", projectName);
+      formData.append("sort", sort);
+      formData.append("shortExplain", shortExplain);
+      formData.append("sourceLink", sourceLink);
+      formData.append("address", address);
+      formData.append("explain", explain);
+      formData.append("abilities", JSON.stringify(abilities));
+
+      if (thumbnail.file) {
+        formData.append("thumbnail", thumbnail.file);
       }
-    });
 
-    edit && id && formData.append("id", id);
+      images.forEach((image) => {
+        if (image.file) {
+          formData.append("images", image.file);
+        }
+      });
 
-    const res = edit ? await EditProject(formData) : await NewProject(formData);
+      if (edit && id) {
+        formData.append("id", id);
+      }
 
-    if (res?.success) {
-      res.message && toast.success(res.message);
-      setTimeout(() => {
-        router.push("/projects");
-      }, 2000);
-    } else {
-      res?.message && toast.error(res.message);
+      const res = edit
+        ? await EditProject(formData)
+        : await NewProject(formData);
+
+      if (res?.success) {
+        res.message && toast.success(res.message);
+
+        setTimeout(() => {
+          router.push("/projects");
+        }, 1500);
+      } else {
+        toast.error(res?.message || "عملیات ناموفق بود");
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("خطا در ارسال اطلاعات پروژه");
+    } finally {
+      setLoading(false);
     }
   };
 
+  // حذف پروژه
   const handleDelete = async () => {
-    if (id) {
+    if (!id) return;
+
+    try {
       const res = await DeleteProject(id);
 
       if (res.success) {
         res.message && toast.success(res.message);
+
         setTimeout(() => {
           router.push("/projects");
-        }, 2000);
+        }, 1500);
       } else {
-        res.message && toast.error(res.message);
+        toast.error(res.message || "حذف پروژه ناموفق بود");
       }
+    } catch (error) {
+      console.error(error);
+      toast.error("خطا در حذف پروژه");
     }
   };
 
   return (
     <form
-      className="space-y-2 w-full grid grid-cols-1 md:grid-cols-2 gap-2"
-      onSubmit={(e) => handleCreate(e)}
+      className="grid w-full grid-cols-1 gap-2 space-y-2 md:grid-cols-2"
+      onSubmit={handleCreate}
     >
-      <div className="w-full flex flex-col gap-2">
+      <div className="flex w-full flex-col gap-2">
         <label htmlFor="projectName" className="text-[14px] text-(--muted)">
           نام پروژه
         </label>
+
         <TextInput
           name="projectName"
           id="projectName"
-          defaultValue={edit ? projectName : ""}
+          defaultValue={projectName}
           onChange={(e) => setProjectName(e.target.value)}
         />
       </div>
 
-      <div className="w-full flex flex-col gap-2">
+      <div className="flex w-full flex-col gap-2">
         <label htmlFor="sort" className="text-[14px] text-(--muted)">
-          دسته بندی
+          دسته‌بندی
         </label>
+
         <TextInput
           name="sort"
           id="sort"
-          defaultValue={edit ? sort : ""}
+          defaultValue={sort}
           onChange={(e) => setSort(e.target.value)}
         />
       </div>
 
-      <div className="w-full flex flex-col gap-2">
+      <div className="flex w-full flex-col gap-2">
         <label htmlFor="shortExplain" className="text-[14px] text-(--muted)">
           توضیح مختصر
         </label>
+
         <TextInput
           name="shortExplain"
           id="shortExplain"
-          defaultValue={edit ? shortExplain : ""}
+          defaultValue={shortExplain}
           onChange={(e) => setShortExplain(e.target.value)}
         />
       </div>
 
-      <div className="w-full flex flex-col gap-2 ">
+      <div className="flex w-full flex-col gap-2">
         <label htmlFor="sourceLink" className="text-[14px] text-(--muted)">
-          لينک کد منبع
+          لینک کد منبع
         </label>
+
         <TextInput
           name="sourceLink"
           id="sourceLink"
-          defaultValue={edit ? sourceLink : ""}
+          defaultValue={sourceLink}
           onChange={(e) => setSourceLink(e.target.value)}
         />
       </div>
 
-      <div className="w-full flex flex-col gap-2 md:col-span-2">
+      <div className="flex w-full flex-col gap-2 md:col-span-2">
         <label htmlFor="address" className="text-[14px] text-(--muted)">
           آدرس سایت (در صورت آنلاین بودن)
         </label>
+
         <TextInput
           name="address"
           id="address"
-          defaultValue={edit ? address : ""}
+          defaultValue={address}
           onChange={(e) => setAddress(e.target.value)}
         />
       </div>
 
       <MultiSelect selected={abilities} setSelected={setAbilities} />
 
-      <div className="w-full flex flex-col gap-2 md:col-span-2">
+      <div className="flex w-full flex-col gap-2 md:col-span-2">
         <label htmlFor="explain" className="text-[14px] text-(--muted)">
           توضیحات
         </label>
+
         <textarea
           rows={5}
           name="explain"
           id="explain"
-          defaultValue={explain}
+          value={explain}
           onChange={(e) => setExplain(e.target.value)}
-          className="px-3 py-1 border border-(--border) outline-0 bg-(--surface) rounded-lg focus:bg-(--surface-hover)"
-        ></textarea>
+          className="rounded-lg border border-(--border) bg-(--surface) px-3 py-1 outline-0 focus:bg-(--surface-hover)"
+        />
       </div>
 
       <MainImageInput image={thumbnail} setImage={setThumbnail} />
 
       <GalleryImageInput images={images} setImages={setImages} />
 
-      <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-2 md:col-span-2">
+      <div className="grid w-full grid-cols-1 gap-2 md:col-span-2 md:grid-cols-2">
         <Button
           theme="primary"
           type="submit"
+          disabled={loading}
           className={edit ? "" : "md:col-span-2"}
         >
-          {edit ? "اعمال تغییرات" : "ايجاد"}
+          {loading
+            ? "در حال ارسال..."
+            : edit
+              ? "اعمال تغییرات"
+              : "ایجاد"}
         </Button>
 
         {edit && (
           <Button
             theme="normal"
-            className="border border-red-600 bg-red-500/50 hover:bg-red-500/75"
+            type="button"
             onClick={handleDelete}
+            className="border border-red-600 bg-red-500/50 hover:bg-red-500/75"
           >
             حذف پروژه
           </Button>

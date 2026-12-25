@@ -13,14 +13,14 @@ const variants = {
 export default function Button({
   children,
   className,
-  disAbled,
+  disabled,
   type,
   theme,
   onClick,
 }: {
   children: ReactNode;
   className?: string;
-  disAbled?: boolean;
+  disabled?: boolean;
   theme: Theme;
   type?: "button" | "reset" | "submit";
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -31,7 +31,7 @@ export default function Button({
       type={type ?? "button"}
       className={`btn ${className ?? ""} ${variant}`}
       onClick={onClick}
-      disabled={disAbled}
+      disabled={disabled}
     >
       {children}
     </button>

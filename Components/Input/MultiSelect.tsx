@@ -31,7 +31,7 @@ export default function MultiSelect({
         setError("");
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_SERVER_URL}/api/abilities`,
+          `${process.env.NEXT_PUBLIC_API_SERVER_URL}/abilities`,
           {
             method: "GET",
             signal: controller.signal,

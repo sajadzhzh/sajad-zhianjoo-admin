@@ -99,6 +99,9 @@ export async function NewProject(formData: FormData) {
   const thumbnail = formData.get("thumbnail");
   const images = formData.getAll("images");
 
+  console.log(formData);
+  
+
   if (
     !(thumbnail instanceof File) ||
     thumbnail.size <= 0 ||
